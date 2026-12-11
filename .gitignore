@@ -1,1 +1,31 @@
-/data
+# Entornos virtuales
+.venv/
+venv/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.installed.cfg
+
+# Jupyter
+.ipynb_checkpoints
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Datos grandes y carpeta de apoyo (no versionar)
+data/
+*.parquet
+*.csv
