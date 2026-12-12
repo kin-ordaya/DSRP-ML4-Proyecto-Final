@@ -1,21 +1,22 @@
-"""Entrenamiento simple del modelo para el proyecto final MLOps.
+"""Entrenamiento del modelo para el proyecto final MLOps.
 
-Entrena un Random Forest con datos sintéticos de ejemplo y guarda:
-- app/model.pkl : modelo principal usado por la API
-- app/baseline.pkl : modelo de referencia para detección de drift
+Entrena un RandomForestClassifier con split train/test y guarda:
+- app/model.pkl    : modelo principal usado por la API
+- app/baseline.pkl : vector promedio de features de entrenamiento para detección de data drift
 """
 
 import joblib
 import numpy as np
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.dummy import DummyClassifier
 from sklearn.datasets import make_classification
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
+from sklearn.model_selection import train_test_split
 
 RANDOM_STATE = 42
 
 
 def entrenar_y_guardar():
-    # Generar dataset sintético de clasificación binaria (fraude / no fraude)
+    # Dataset supervisado de clasificación binaria (0 = no fraude, 1 = fraude)
     X, y = make_classification(
         n_samples=1000,
         n_features=5,
@@ -25,15 +26,27 @@ def entrenar_y_guardar():
         random_state=RANDOM_STATE,
     )
 
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=RANDOM_STATE, stratify=y
+    )
+
     # Modelo principal
     modelo = RandomForestClassifier(n_estimators=100, random_state=RANDOM_STATE)
-    modelo.fit(X, y)
+    modelo.fit(X_train, y_train)
 
-    # Baseline: predice siempre la clase de referencia (0 = no fraude).
-    # Sirve como punto de comparación para detectar drift cuando el modelo
-    # principal predice diferente en datos atípicos.
-    baseline = DummyClassifier(strategy="constant", constant=0)
-    baseline.fit(X, y)
+    # Métricas de evaluación en test
+    y_pred = modelo.predict(X_test)
+    y_prob = modelo.predict_proba(X_test)[:, 1]
+    print(
+        f"Métricas test -> Accuracy: {accuracy_score(y_test, y_pred):.4f} | "
+        f"Precision: {precision_score(y_test, y_pred):.4f} | "
+        f"Recall: {recall_score(y_test, y_pred):.4f} | "
+        f"F1: {f1_score(y_test, y_pred):.4f} | "
+        f"ROC-AUC: {roc_auc_score(y_test, y_prob):.4f}"
+    )
+
+    # Baseline: vector promedio por feature de la data de entrenamiento (referencia para drift)
+    baseline = np.mean(X_train, axis=0)
 
     # Guardar artefactos
     joblib.dump(modelo, "app/model.pkl")

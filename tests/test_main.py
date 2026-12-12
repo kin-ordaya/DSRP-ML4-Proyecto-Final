@@ -68,6 +68,23 @@ def test_predict_features_incorrectas():
     assert "error" in data
 
 
+def test_predict_drift_outlier():
+    """POST /predict debe distinguir datos dentro de rango vs datos atípicos con drift."""
+    normal = client.post(
+        "/predict",
+        json={"features": [0.5, 1.0, 0.0, 0.0, -1.0]},
+    )
+    assert normal.status_code == 200
+    assert normal.json()["drift"] is False
+
+    outlier = client.post(
+        "/predict",
+        json={"features": [100.0, -100.0, 50.0, 200.0, 10.0]},
+    )
+    assert outlier.status_code == 200
+    assert outlier.json()["drift"] is True
+
+
 def test_metrics():
     """GET /metrics debe devolver contenido en formato Prometheus."""
     response = client.get("/metrics")
