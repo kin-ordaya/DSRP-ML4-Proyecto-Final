@@ -3,7 +3,7 @@
 Proyecto final del curso MLOps (MLE4). Despliegue de un modelo de machine learning como API con FastAPI, dockerizado y desplegado en Render con CI/CD mediante Jenkins y webhooks de GitHub, incluyendo monitoreo con Prometheus y Grafana.
 
 ## Estado
-✅ Proyecto completo. Último commit: 11 de diciembre (fecha de entrega).
+✅ Proyecto completo. Último commit: 12 de diciembre (fecha de entrega).
 
 ## Estructura del proyecto
 
@@ -141,11 +141,35 @@ uv run pytest tests/ -v
 
 ## Evidencia de monitoreo
 
-Se debe incluir en el repositorio:
-- Capturas de dashboard de Grafana con métricas de predicciones y drift
-- Consulta a Prometheus con `prediction_count_total` y `drift_count_total`
-- Alerta configurada (si se logró)
-- Pruebas de `/predict` con datos que generen drift
+Para completar la entrega se requieren las siguientes capturas (se toman en un entorno local con Docker):
+
+1. **Prometheus `/targets`** mostrando el job `fastapi-api-render` como UP.
+2. **Prometheus `/graph`** consultando `prediction_count_total` o `drift_count_total`.
+3. **Dashboard de Grafana** con paneles: total de predicciones, total de drifts, porcentaje de drift y tasa de predicciones.
+4. **Regla de alerta** configurada (opcional pero recomendada).
+5. **Prueba de `/predict` con datos atípicos** mostrando `"drift": true`.
+
+Para levantar el entorno de monitoreo local:
+
+```powershell
+# Prometheus (apunta al /metrics de Render)
+docker run -d -p 9090:9090 -v ${PWD}/prometheus.render.yml:/etc/prometheus/prometheus.yml --name prometheus prom/prometheus
+
+# Grafana
+docker run -d -p 3000:3000 --name grafana grafana/grafana
+```
+
+Luego generar tráfico contra la API de Render para que haya métricas que recolectar:
+
+```powershell
+# Predicción normal
+Invoke-RestMethod -Uri "https://dsrp-ml4-proyecto-final-latest.onrender.com/predict" -Method Post -ContentType "application/json" -Body '{"features": [1.0, 2.0, 3.0, 4.0, 5.0]}'
+
+# Predicción con datos atípicos (genera drift)
+Invoke-RestMethod -Uri "https://dsrp-ml4-proyecto-final-latest.onrender.com/predict" -Method Post -ContentType "application/json" -Body '{"features": [100.0, -100.0, 50.0, 200.0, 10.0]}'
+```
+
+Las capturas se agregan al repositorio en una carpeta `evidencias/` antes del commit final.
 
 ## Conclusiones
 
@@ -166,4 +190,4 @@ Compartir por correo o WhatsApp:
 1. Link del repositorio de GitHub
 2. Link de Render con la API desplegada
 
-Fecha límite: 11 de diciembre (último commit). Revisión: 13 de diciembre.
+Fecha límite: 12 de diciembre (último commit). Revisión: 13 de diciembre.
