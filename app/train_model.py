@@ -8,6 +8,7 @@ Entrena un Random Forest con datos sintéticos de ejemplo y guarda:
 import joblib
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.dummy import DummyClassifier
 from sklearn.datasets import make_classification
 
 RANDOM_STATE = 42
@@ -28,8 +29,10 @@ def entrenar_y_guardar():
     modelo = RandomForestClassifier(n_estimators=100, random_state=RANDOM_STATE)
     modelo.fit(X, y)
 
-    # Modelo baseline (usa la media de las features como referencia simple)
-    baseline = RandomForestClassifier(n_estimators=10, random_state=RANDOM_STATE)
+    # Baseline: predice siempre la clase de referencia (0 = no fraude).
+    # Sirve como punto de comparación para detectar drift cuando el modelo
+    # principal predice diferente en datos atípicos.
+    baseline = DummyClassifier(strategy="constant", constant=0)
     baseline.fit(X, y)
 
     # Guardar artefactos
