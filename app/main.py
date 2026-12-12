@@ -90,7 +90,7 @@ def info():
     }
 
 
-@app.post("/predict", response_model=PredictionOutput, tags=["Predicción"])
+@app.post("/predict", tags=["Predicción"])
 def predict(input_data: FeaturesInput):
     """Realiza una predicción y detecta data drift contra el baseline."""
     if len(input_data.features) != N_FEATURES:
