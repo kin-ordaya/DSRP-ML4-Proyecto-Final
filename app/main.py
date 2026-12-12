@@ -13,7 +13,9 @@ Endpoints:
 - GET /monitor   : porcentaje de drift detectado
 """
 
+import logging
 import joblib
+import numpy as np
 from typing import List
 
 from fastapi import FastAPI
@@ -27,8 +29,11 @@ from starlette.responses import Response
 MODELO = joblib.load("app/model.pkl")
 BASELINE = joblib.load("app/baseline.pkl")
 
-# Umbral para detectar data drift (distancia absoluta entre predicciones)
-DRIFT_THRESHOLD = 0.2
+# Umbral para detectar data drift (distancia media absoluta contra el baseline de features)
+DRIFT_THRESHOLD = 3.5
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
 
 # Nombres de las features que espera el modelo (5 features)
 FEATURE_NAMES = ["feature_1", "feature_2", "feature_3", "feature_4", "feature_5"]
@@ -99,19 +104,18 @@ def predict(input_data: FeaturesInput):
             "features_esperadas": FEATURE_NAMES,
         }
 
-    import numpy as np
-
     X = np.array([input_data.features])
 
     # Predicción del modelo principal
     prediccion = int(MODELO.predict(X)[0])
     probabilidad = float(MODELO.predict_proba(X)[0].max())
 
-    # Predicción del baseline para detección de drift
-    pred_baseline = float(BASELINE.predict(X)[0])
-    distancia = abs(prediccion - pred_baseline)
+    # Distancia media absoluta de las features contra el baseline de entrenamiento
+    distancia = float(np.mean(np.abs(X[0] - BASELINE)))
 
     es_drift = distancia > DRIFT_THRESHOLD
+    if es_drift:
+        logger.warning(f"DATA DRIFT DETECTED: distancia={distancia:.4f} > {DRIFT_THRESHOLD}")
 
     # Actualizar métricas
     prediction_count.inc()

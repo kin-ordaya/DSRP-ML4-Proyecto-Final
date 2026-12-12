@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        REGISTRY = "docker.io/tu_usuario"
+        REGISTRY = "docker.io/aokifree"
         IMAGE_NAME = "dsrp-ml4-proyecto-final"
         DOCKER_HUB_CREDENTIALS = "docker-hub-creds"
     }
@@ -32,15 +32,18 @@ pipeline {
             }
         }
 
-        stage('Login Docker Hub') {
+        stage('Login y Push a Docker Hub') {
             steps {
-                sh 'docker login -u ${DOCKER_HUB_USER} -p ${DOCKER_HUB_PASSWORD}'
-            }
-        }
-
-        stage('Push imagen Docker') {
-            steps {
-                sh 'docker push ${REGISTRY}/${IMAGE_NAME}:latest'
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: "${DOCKER_HUB_CREDENTIALS}",
+                        usernameVariable: 'DOCKER_HUB_USER',
+                        passwordVariable: 'DOCKER_HUB_PASSWORD'
+                    )
+                ]) {
+                    sh 'echo "$DOCKER_HUB_PASSWORD" | docker login -u "$DOCKER_HUB_USER" --password-stdin'
+                    sh 'docker push ${REGISTRY}/${IMAGE_NAME}:latest'
+                }
             }
         }
 
