@@ -3,7 +3,13 @@
 Proyecto final del curso MLOps (MLE4). Despliegue de un modelo de machine learning como API con FastAPI, dockerizado y desplegado en Render con CI/CD mediante Jenkins y webhooks de GitHub, incluyendo monitoreo con Prometheus y Grafana.
 
 ## Estado
-✅ Proyecto completo. Último commit: 12 de diciembre (fecha de entrega).
+✅ Proyecto completo. Entrega: 12 de diciembre de 2026.
+
+## Problema de Machine Learning y Enfoque
+
+- **Tipo de problema:** Aprendizaje **Supervisado – Clasificación Binaria** (detección de transacciones fraudulentas: `0 = no fraude`, `1 = fraude`).
+- **Estrategia de entrenamiento:** División estratificada `80% entrenamiento / 20% prueba` (`random_state=42`) sobre `RandomForestClassifier` (`n_estimators=100`).
+- **Baseline de monitoreo:** Vector de medias por feature calculado únicamente sobre el conjunto de entrenamiento (`np.mean(X_train, axis=0)`) guardado en `app/baseline.pkl` para evitar data leakage y detectar *data drift* en producción.
 
 ## Estructura del proyecto
 
@@ -12,21 +18,24 @@ DSRP-ML4-Proyecto-Final/
 ├── .gitignore
 ├── Dockerfile
 ├── Jenkinsfile
-├── prometheus.yml
+├── docker-compose.yml       # Stack de monitoreo (Prometheus + Grafana)
+├── prometheus.yml           # Scrape local (host.docker.internal:8000)
+├── prometheus.render.yml    # Scrape a API desplegada en Render
 ├── pyproject.toml
 ├── requirements.txt
 ├── uv.lock
 ├── README.md
+├── evidencias/              # Capturas de monitoreo (Prometheus, Grafana, /predict)
 ├── app/
 │   ├── __init__.py
 │   ├── main.py              # API FastAPI con todos los endpoints
-│   ├── model.pkl            # Modelo entrenado (RandomForest)
-│   ├── baseline.pkl         # Modelo baseline para detección de drift
-│   └── train_model.py       # Script de entrenamiento del modelo
+│   ├── model.pkl            # Modelo entrenado (RandomForestClassifier)
+│   ├── baseline.pkl         # Vector promedio de referencia para detección de drift
+│   └── train_model.py       # Script de entrenamiento y evaluación del modelo
 └── tests/
     ├── .gitkeep
     ├── conftest.py          # Configuración de pytest
-    └── test_main.py         # 7 pruebas unitarias
+    └── test_main.py         # 8 pruebas unitarias
 ```
 
 ## Diccionario de features
@@ -47,6 +56,24 @@ El modelo espera **5 features** numéricas en el endpoint `/predict`. El docente
   "features": [1.0, 2.0, 3.0, 4.0, 5.0]
 }
 ```
+
+## Métricas de Performance y Model Card
+
+Evaluación del modelo `RandomForestClassifier` sobre el conjunto de prueba (20% estratificado):
+
+| Métrica | Valor |
+|---------|-------|
+| **Accuracy** | `0.9500` |
+| **Precision** | `0.9327` |
+| **Recall** | `0.9700` |
+| **F1-Score** | `0.9510` |
+| **ROC-AUC** | `0.9950` |
+
+**Model Card y Gobernanza (MLOps):**
+- **Versión del modelo:** `1.0.0` (`app/model.pkl`).
+- **Linaje y reproducibilidad:** Entrenamiento determinista (`RANDOM_STATE = 42`) en `app/train_model.py`, dependencias fijadas en `uv.lock`, pruebas automatizadas en `tests/test_main.py` y flujo GitHub Flow (`dev` → Pull Request → `main` con tags versionados).
+- **Monitoreo y umbral de drift:** Distancia media absoluta contra `app/baseline.pkl`; umbral `DRIFT_THRESHOLD = 3.5` acorde al rango esperado `[-3, 3]`.
+- **Limitaciones:** Para este despliegue en producción simplificado se utilizan 5 features numéricas estandarizadas y monitoreo en tiempo real con Prometheus + Grafana; en un entorno productivo completo con datos históricos de transacciones se recomienda complementar con tracking en MLflow/DagsHub y reportes batch periódicos en Evidently AI.
 
 ## Arquitectura
 
@@ -117,8 +144,8 @@ El flujo se dispara automáticamente con un webhook de GitHub en cada push.
 
 - **Prometheus** recolecta métricas desde el endpoint `/metrics` de la API
 - Métricas expuestas: `prediction_count_total`, `drift_count_total`, `drift_percentage`
-- **Grafana** se conecta a Prometheus para visualizar dashboards
-- Detección de drift: compara predicciones del modelo contra el `baseline.pkl` con umbral de 0.2
+- **Grafana** se conecta a Prometheus para visualizar dashboards y configurar alertas
+- **Detección de drift:** compara la distancia media absoluta de las 5 features de entrada contra `app/baseline.pkl` (`np.mean(X_train, axis=0)`) con umbral `DRIFT_THRESHOLD = 3.5`
 
 ## Cómo ejecutar localmente
 
@@ -141,35 +168,31 @@ uv run pytest tests/ -v
 
 ## Evidencia de monitoreo
 
-Para completar la entrega se requieren las siguientes capturas (se toman en un entorno local con Docker):
-
-1. **Prometheus `/targets`** mostrando el job `fastapi-api-render` como UP.
-2. **Prometheus `/graph`** consultando `prediction_count_total` o `drift_count_total`.
-3. **Dashboard de Grafana** con paneles: total de predicciones, total de drifts, porcentaje de drift y tasa de predicciones.
-4. **Regla de alerta** configurada (opcional pero recomendada).
-5. **Prueba de `/predict` con datos atípicos** mostrando `"drift": true`.
-
-Para levantar el entorno de monitoreo local:
+Para levantar el entorno de monitoreo local (Prometheus apuntando a Render + Grafana):
 
 ```powershell
-# Prometheus (apunta al /metrics de Render)
-docker run -d -p 9090:9090 -v ${PWD}/prometheus.render.yml:/etc/prometheus/prometheus.yml --name prometheus prom/prometheus
-
-# Grafana
-docker run -d -p 3000:3000 --name grafana grafana/grafana
+docker compose up -d
 ```
 
-Luego generar tráfico contra la API de Render para que haya métricas que recolectar:
+- **Prometheus:** `http://localhost:9090` (verificar `Status → Targets` con `fastapi-api-render` en estado **UP**).
+- **Grafana:** `http://localhost:3000` (usuario `admin` / contraseña `admin` → Data Source Prometheus en `http://prometheus:9090`).
+
+Generar tráfico contra la API de Render para recolectar métricas:
 
 ```powershell
-# Predicción normal
+# Predicción normal (sin drift)
 Invoke-RestMethod -Uri "https://dsrp-ml4-proyecto-final-latest.onrender.com/predict" -Method Post -ContentType "application/json" -Body '{"features": [1.0, 2.0, 3.0, 4.0, 5.0]}'
 
-# Predicción con datos atípicos (genera drift)
+# Predicción con datos atípicos (genera drift: true)
 Invoke-RestMethod -Uri "https://dsrp-ml4-proyecto-final-latest.onrender.com/predict" -Method Post -ContentType "application/json" -Body '{"features": [100.0, -100.0, 50.0, 200.0, 10.0]}'
 ```
 
-Las capturas se agregan al repositorio en una carpeta `evidencias/` antes del commit final.
+Capturas almacenadas en la carpeta `evidencias/`:
+1. `evidencias/01-prometheus-targets.png` — Prometheus `/targets` mostrando el job `fastapi-api-render` como **UP**.
+2. `evidencias/02-prometheus-metrics.png` — Prometheus `/graph` consultando `prediction_count_total` y `drift_count_total`.
+3. `evidencias/03-grafana-dashboard.png` — Dashboard de Grafana con paneles: `prediction_count_total`, `drift_count_total`, `drift_percentage` y `rate(prediction_count_total[5m])`.
+4. `evidencias/04-predict-drift.png` — Prueba de `/predict` con datos atípicos mostrando `"drift": true`.
+5. `evidencias/05-grafana-alerta.png` — Regla de alerta en Grafana (ej. `drift_percentage > 30`).
 
 ## Conclusiones
 
@@ -181,13 +204,13 @@ El proyecto cumple con la consigna formal del curso MLOps (Clase 9):
 - ✅ API FastAPI con `/`, `/health`, `/info`, `/predict`, `/metrics`, `/monitor`
 - ✅ `Dockerfile` y `Jenkinsfile`
 - ✅ Configuración de Prometheus (`prometheus.yml`)
-- ✅ Evidencia de monitoreo (capturas a agregar)
+- ✅ Evidencia de monitoreo (carpeta `evidencias/`)
 - ✅ Flujo: código → push → webhook → Jenkins → build → Docker Hub → Render → monitoreo
 
 ## Entrega
 
 Compartir por correo o WhatsApp:
 1. Link del repositorio de GitHub
-2. Link de Render con la API desplegada
+2. Link de Render con la API desplegada (`https://dsrp-ml4-proyecto-final-latest.onrender.com`)
 
-Fecha límite: 12 de diciembre (último commit). Revisión: 13 de diciembre.
+Fecha límite: 12 de diciembre de 2026.
