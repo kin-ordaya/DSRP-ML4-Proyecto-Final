@@ -1,0 +1,25 @@
+[project]
+name = "dsrp-ml4-proyecto-final"
+version = "0.1.0"
+description = "Proyecto final MLOps - API FastAPI con modelo de fraudes, Docker, Jenkins y Render"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.100.0",
+    "uvicorn>=0.23.0",
+    "scikit-learn>=1.3.0",
+    "joblib>=1.3.0",
+    "prometheus-client>=0.17.0",
+    "pydantic>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "httpx>=0.24.0",
+]
+
+[tool.uv]
+dev-dependencies = [
+    "pytest>=7.0.0",
+    "httpx>=0.24.0",
+]
