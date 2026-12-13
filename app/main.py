@@ -23,33 +23,27 @@ from pydantic import BaseModel
 from prometheus_client import Counter, Gauge, generate_latest, CONTENT_TYPE_LATEST
 from starlette.responses import Response
 
-# ---------------------------------------------------------------------------
-# Carga de artefactos (una sola vez al arrancar el servicio)
-# ---------------------------------------------------------------------------
+# Carga de artefactos al iniciar el servicio
 MODELO = joblib.load("app/model.pkl")
 BASELINE = joblib.load("app/baseline.pkl")
 
-# Umbral para detectar data drift (distancia media absoluta contra el baseline de features)
+# Umbral de distancia media absoluta contra el baseline para marcar data drift
 DRIFT_THRESHOLD = 3.5
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-# Nombres de las features que espera el modelo (5 features)
+# Features esperadas por el modelo
 FEATURE_NAMES = ["feature_1", "feature_2", "feature_3", "feature_4", "feature_5"]
 N_FEATURES = len(FEATURE_NAMES)
 
-# ---------------------------------------------------------------------------
 # Métricas Prometheus
-# ---------------------------------------------------------------------------
 prediction_count = Counter("prediction_count_total", "Total de predicciones realizadas")
 drift_count = Counter("drift_count_total", "Total de drifts detectados")
 drift_percentage = Gauge("drift_percentage", "Porcentaje de predicciones con drift")
 
 
-# ---------------------------------------------------------------------------
-# Modelos de entrada/salida
-# ---------------------------------------------------------------------------
+# Esquemas de entrada y salida
 class FeaturesInput(BaseModel):
     features: List[float]
 
@@ -61,12 +55,10 @@ class PredictionOutput(BaseModel):
     distancia_baseline: float
 
 
-# ---------------------------------------------------------------------------
-# Aplicación FastAPI
-# ---------------------------------------------------------------------------
+# App FastAPI
 app = FastAPI(
     title="DSRP-ML4-Proyecto-Final API",
-    description="API de predicción de fraudes con detección de data drift",
+    description="API de clasificación binaria con detección de data drift",
     version="1.0.0",
 )
 

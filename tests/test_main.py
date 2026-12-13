@@ -1,13 +1,4 @@
-"""Pruebas unitarias de la API FastAPI (Paso 5).
-
-Valida que los endpoints principales respondan correctamente:
-- GET /
-- GET /health
-- GET /info
-- POST /predict (datos válidos e inválidos)
-- GET /metrics
-- GET /monitor
-"""
+"""Pruebas unitarias para los endpoints de la API FastAPI."""
 
 from fastapi.testclient import TestClient
 

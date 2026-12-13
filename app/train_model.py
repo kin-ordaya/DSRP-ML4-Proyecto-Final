@@ -16,7 +16,7 @@ RANDOM_STATE = 42
 
 
 def entrenar_y_guardar():
-    # Dataset supervisado de clasificación binaria (0 = no fraude, 1 = fraude)
+    # Dataset sintético de clasificación binaria (0 = negativo, 1 = positivo)
     X, y = make_classification(
         n_samples=1000,
         n_features=5,
